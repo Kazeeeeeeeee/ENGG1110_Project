@@ -32,7 +32,7 @@
 #define INITIAL_RANGE 1
 
 // In Part 2, BOMB_FUSE must be changed.
-#define BOMB_FUSE 4
+#define BOMB_FUSE 6
 
 /* Square states specified in the project document. */
 #define CORRIDOR 7
@@ -88,7 +88,8 @@ void endGameMessage(int state[], int win); // e.g., win can take GAME_WON or GAM
 
 /* Define your helper functions prototype below. You can implement it somewhere else in this file.*/
 void clear_trace(int board[][MAX_COLS], int size[]);
-
+void read(int board[][MAX_COLS], int size[], int state[], char yn);
+void save(int board[][MAX_COLS], int size[], int state[]);
 
 /* DO NOT DECLARE EXTRA GLOBAL VARIABLES */
 
@@ -101,8 +102,20 @@ int main(void) {
 
     char command;
     // Initialize the game board
-    initialise(board, size, state);
-
+    FILE *checking = fopen("save.txt","r");
+    if(checking == NULL){
+        initialise(board, size, state);
+    }else{
+        printf("A save.txt exists. Reload? [Y/N]: ");
+        scanf(" %c", &command);
+        if(command == 'Y' || command == 'y'){
+            fclose(checking);
+            read(board, size, state, 'Y');
+        }else{
+            fclose(checking);
+            initialise(board, size, state);
+        }
+    }
     // Pseudocode
     /* While the game is still running
             Display Board, Legend, and ask for input
@@ -117,7 +130,7 @@ int main(void) {
         displayBoard(board, size, state);
         clear_trace(board,size);
         displayLegend(state);
-        printf("Command [W/A/S/D = move, B = bomb, P = pause, Q = quit]: ");
+        printf("Command [W/A/S/D = move, B = bomb, P = pause, Q = save and quit]: ");
         if (scanf(" %c", &command) != 1) {
             break;
         }
@@ -125,6 +138,8 @@ int main(void) {
             command += 'A' - 'a';
         }
         if(command == 'Q'){
+            save(board, size, state);
+            printf("Game saved in save.txt.\n");
             break;
         }else if(command == 'W'){
             int result = movePlayer(board, size, state, -1, 0);
@@ -164,9 +179,10 @@ int main(void) {
                 explodeBomb(board, size, state);
             }
         }else if(command == 'B'){
-            if(!dropBomb(board, state)){
+            int result = dropBomb(board, state);
+            if(!result){
                 printf("Error: no available bombs.\n");
-            }else if(dropBomb(board, state) == 2){
+            }else if(result == 2){
                 printf("Error: a bomb is already at this location.\n");
             }else{
                 state[ACTION_COUNT]++;
@@ -192,23 +208,26 @@ int main(void) {
 
 void initialise(int board[MAX_ROWS][MAX_COLS], int size[], int state[]) {
     // The hardcoded game board
-    int start[9][15] = {
-        {9,9,9,9,9,9,9,9,9,9,9,9,9,9,9},
-        {9,1,7,7,8,7,7,7,7,6,7,7,7,7,9},
-        {9,7,9,7,9,7,9,7,9,7,9,7,9,7,9},
-        {9,7,7,7,8,7,7,7,7,7,8,7,7,7,9},
-        {9,7,9,7,9,7,9,7,9,7,9,7,9,7,9},
-        {9,6,7,7,7,7,8,7,7,7,7,8,7,7,9},
-        {9,7,9,7,9,7,9,7,9,7,9,7,9,7,9},
-        {9,7,7,7,7,8,7,7,7,7,7,7,7,7,9},
-        {9,9,9,9,9,9,9,9,9,9,9,9,9,9,9}
-    };
-    int row = 9;
-    int col = 15;
-    size[0] = row;
-    size[1] = col;
-    state[PLAYER_COL] = 1;
-    state[PLAYER_ROW] = 1;
+    // int start[9][15] = {
+    //     {9,9,9,9,9,9,9,9,9,9,9,9,9,9,9},
+    //     {9,1,7,7,8,7,7,7,7,6,7,7,7,7,9},
+    //     {9,7,9,7,9,7,9,7,9,7,9,7,9,7,9},
+    //     {9,7,7,7,8,7,7,7,7,7,8,7,7,7,9},
+    //     {9,7,9,7,9,7,9,7,9,7,9,7,9,7,9},
+    //     {9,6,7,7,7,7,8,7,7,7,7,8,7,7,9},
+    //     {9,7,9,7,9,7,9,7,9,7,9,7,9,7,9},
+    //     {9,7,7,7,7,8,7,7,7,7,7,7,7,7,9},
+    //     {9,9,9,9,9,9,9,9,9,9,9,9,9,9,9}
+    // };
+    // int row = 9;
+    // int col = 15;
+    // size[0] = row;
+    // size[1] = col;
+    read(board, size, state, 'N');
+    // state[PLAYER_COL] = 1;
+    // state[PLAYER_ROW] = 1;
+    int row = size[0];
+    int col = size[1];
     state[PLAYER_ALIVE] = GAME_RUNNING;
     state[EXPLOSION_RANGE] = INITIAL_RANGE;
     state[ACTION_COUNT] = 0;
@@ -224,7 +243,6 @@ void initialise(int board[MAX_ROWS][MAX_COLS], int size[], int state[]) {
     state[BOOSTS_DROPPED] = 0;
     for(int i=0; i<row; i++){
         for(int j=0; j<col; j++){
-            board[i][j] = start[i][j];
             if(board[i][j] == BRICK_EMPTY || board[i][j] == BRICK_BOOST){
                 state[BRICKS_REMAINS]++;
             }
@@ -263,7 +281,7 @@ void displayLegend(int state[]) {
             state[BOMB_COL]
         );
         if(state[BOMB_1_ACTIVE] == 1){
-            printf("Bomb 2: timer=%d at (%d,%d) ",
+            printf("Bomb 2: timer=%d at (%d,%d)\n",
                 state[BOMB_1_TIMER],
                 state[BOMB_1_ROW],
                 state[BOMB_1_COL]
@@ -283,19 +301,23 @@ void displayLegend(int state[]) {
         state[BOOSTS_DROPPED],
         state[BOOSTS_COLLECTED]
     );
-    printf("Legend: [] wall, () soft brick, @@ player, @B player on bomb, BB bomb, EX boost, ## explosion\n");
+    printf("Legend: [] wall, () soft brick, @@ player, @B player on bomb, BB bomb, EX boost, ++ kick path, ## explosion\n");
 }
 
 int kickbomb(int board[][MAX_COLS], int size[], int state[], int rowChange, int colChange, int bomb){
     int bomb_row = bomb + 1;
     int bomb_col = bomb + 2;
     int bomb_timer = bomb + 3;
-    if(board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != CORRIDOR && state[bomb_timer] != 1){
+    if((board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != CORRIDOR && state[bomb_timer] != 1) || board[state[bomb_row]+rowChange][state[bomb_col]+colChange] == WALL || !state[bomb] || board[state[bomb_row]+rowChange][state[bomb_col]+colChange] == BOOST){
         return 0;
     }else{
-        state[bomb_col] += colChange;
-        state[bomb_row] += rowChange;
-        board[state[bomb_row]][state[bomb_col]] = BOMB;
+        while(board[state[bomb_col]][state[bomb_row]] != WALL && board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BOOST && 
+            (state[bomb_timer] != 1 && (board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BRICK_BOOST && board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BRICK_EMPTY))){
+            board[state[bomb_row]][state[bomb_col]] = BOMB_TRACE;
+            state[bomb_col] += colChange;
+            state[bomb_row] += rowChange;
+            board[state[bomb_row]][state[bomb_col]] = BOMB;
+        }
     }
 
     return 1;
@@ -329,24 +351,28 @@ int movePlayer(int board[][MAX_COLS], int size[], int state[], int rowChange, in
             state[BOOSTS_COLLECTED]++;
             state[EXPLOSION_RANGE]++;
         }
-        else if((state[BOMB_ROW] == state[PLAYER_ROW] && state[BOMB_COL] == state[PLAYER_COL]) || (state[BOMB_1_ROW] == state[PLAYER_ROW] && state[BOMB_1_COL] == state[PLAYER_COL])){
+        else if((state[BOMB_ACTIVE] == 1 && state[BOMB_ROW] == state[PLAYER_ROW] && state[BOMB_COL] == state[PLAYER_COL]) || (state[BOMB_1_ACTIVE] == 1 && state[BOMB_1_ROW] == state[PLAYER_ROW] && state[BOMB_1_COL] == state[PLAYER_COL])){
             //board[state[PLAYER_ROW]][state[PLAYER_COL]] = PLAYER_ON_BOMB;
             int bomb;
-            if(state[BOMB_ROW] == state[PLAYER_ROW] && state[BOMB_COL] == state[PLAYER_COL]){
+            if(state[BOMB_ACTIVE] == 1 && state[BOMB_ROW] == state[PLAYER_ROW] && state[BOMB_COL] == state[PLAYER_COL]){
                 bomb = BOMB_ACTIVE;
             }else{
                 bomb = BOMB_1_ACTIVE;
             }
             state[PLAYER_COL] -= colChange;
             state[PLAYER_ROW] -= rowChange;
-            if(kickbomb(board, size, state, rowChange, colChange, bomb)){
-                board[state[PLAYER_ROW]+rowChange][state[PLAYER_COL]+colChange] = BOMB_TRACE;
+
+            if(board[state[PLAYER_ROW]][state[PLAYER_COL]] == BOMB){
+                board[state[PLAYER_ROW]][state[PLAYER_COL]] = PLAYER_ON_BOMB;
+            }else{
                 board[state[PLAYER_ROW]][state[PLAYER_COL]] = PLAYER;
+            }
+            if(kickbomb(board, size, state, rowChange, colChange, bomb)){
+                //board[state[PLAYER_ROW]+rowChange][state[PLAYER_COL]+colChange] = BOMB_TRACE;
                 state[MOVE_COUNT]++;
                 return 2;
             }else{
-                board[state[PLAYER_ROW]][state[PLAYER_COL]] = PLAYER;
-                state[MOVE_COUNT]++;
+//                state[MOVE_COUNT]++;
                 return 0;
             }
         }
@@ -361,19 +387,22 @@ int movePlayer(int board[][MAX_COLS], int size[], int state[], int rowChange, in
 int dropBomb(int board[][MAX_COLS], int state[]) {
     // Process a dropBomb command from user.
     // return value indicates success or fail
+    if(board[state[PLAYER_ROW]][state[PLAYER_COL]] == PLAYER_ON_BOMB){
+            return 2; // 2 stands for overlapping bomb
+    }
     if(state[BOMB_ACTIVE]){
         if(!state[BOMB_1_ACTIVE] && board[state[PLAYER_ROW]][state[PLAYER_COL]] != PLAYER_ON_BOMB){
+            state[BOMB_1_TIMER] = BOMB_FUSE;
             state[BOMB_COUNT]++;
             state[BOMB_1_ROW] = state[PLAYER_ROW];
             state[BOMB_1_COL] = state[PLAYER_COL];
             board[state[PLAYER_ROW]][state[PLAYER_COL]] = PLAYER_ON_BOMB;
             state[BOMB_1_ACTIVE] = 1;
             return 1;
-        }else if(board[state[PLAYER_ROW]][state[PLAYER_COL]] == PLAYER_ON_BOMB){
-            return 2; // 2 stands for overlapping bomb
         }
         return 0;
     }else{
+        state[BOMB_TIMER] = BOMB_FUSE;
         state[BOMB_COUNT]++;
         state[BOMB_ROW] = state[PLAYER_ROW];
         state[BOMB_COL] = state[PLAYER_COL];
@@ -496,7 +525,6 @@ void bombexplosion(int board[][MAX_COLS], int size[], int state[], int bomb){
         board[state[bomb_row]][state[bomb_col] - 1 - i] = EXPLODE;
     }
 
-
     state[bomb] = 0;
     if(bomb == BOMB_1_ACTIVE){
         if(board[state[BOMB_ROW]][state[BOMB_COL]] == EXPLODE && state[BOMB_ACTIVE] == 1){
@@ -521,6 +549,52 @@ void explodeBomb(int board[][MAX_COLS], int size[], int state[]) {
         bombexplosion(board, size, state, 2);
     }
 
+}
+
+void save(int board[][MAX_COLS], int size[], int state[]){
+    FILE *fptr = fopen("save.txt","w");
+    fprintf(fptr,"%d %d\n",size[0], size[1]);
+    for(int i=0; i<STATE_FIELDS; i++){
+        fprintf(fptr, "%d\n",state[i]);
+    }
+    for(int i=0; i<size[0]; i++){
+        fprintf(fptr," %d",board[i][0]);
+        for(int j=1; j<size[1]; j++){
+            fprintf(fptr," %d",board[i][j]);
+        }
+        fprintf(fptr,"\n");
+    }
+
+    fclose(fptr);
+}
+
+void read(int board[][MAX_COLS], int size[], int state[], char yn){
+    FILE *fptr;
+    int first = 1;
+    if(yn == 'Y'){
+        fptr = fopen("save.txt", "r");
+    }else{
+        fptr = fopen("board.txt","r");
+    }
+
+    fscanf(fptr,"%d",&size[0]);
+    fscanf(fptr,"%d",&size[1]);
+    if(yn == 'Y'){
+        for(int i=0; i<STATE_FIELDS; i++){
+            fscanf(fptr,"%d",&state[i]);
+        }
+    }
+    for(int i=0; i<size[0]; i++){
+        for(int j=0; j<size[1]; j++){
+            fscanf(fptr,"%d",&board[i][j]);
+            if(board[i][j] == 1){
+                state[PLAYER_ROW] = i;
+                state[PLAYER_COL] = j;
+            }
+        }
+    }
+
+    fclose(fptr);
 }
 
 
