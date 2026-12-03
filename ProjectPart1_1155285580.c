@@ -311,7 +311,7 @@ int kickbomb(int board[][MAX_COLS], int size[], int state[], int rowChange, int 
     if((board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != CORRIDOR && state[bomb_timer] != 1) || board[state[bomb_row]+rowChange][state[bomb_col]+colChange] == WALL || !state[bomb] || board[state[bomb_row]+rowChange][state[bomb_col]+colChange] == BOOST){
         return 0;
     }else{
-        while(board[state[bomb_col]][state[bomb_row]] != WALL && board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BOOST && 
+        while(board[state[bomb_col]+colChange][state[bomb_row]+rowChange] != WALL && board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BOOST && 
             (state[bomb_timer] != 1 && (board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BRICK_BOOST && board[state[bomb_row]+rowChange][state[bomb_col]+colChange] != BRICK_EMPTY))){
             board[state[bomb_row]][state[bomb_col]] = BOMB_TRACE;
             state[bomb_col] += colChange;
