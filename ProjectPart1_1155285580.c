@@ -15,10 +15,10 @@
  * University Guideline on Academic Honesty:
  *   https://www.cuhk.edu.hk/policy/academichonesty/
  *
- * Student Name  : Cheung Yin San Wesley
- * Student ID    : 1155285580
- * Class/Section : A
- * Date          : 19/11/2026
+ * Student Name  : 
+ * Student ID    : 
+ * Class/Section : 
+ * Date          : 
  */
 
 
